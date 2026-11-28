@@ -8,12 +8,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
-/** Pantalla ADMINISTRACION DE BACKUPS. Solo registra el respaldo (archivo .zip, dia, hora, usuario, descripcion). */
+/** Pantalla ADMINISTRACION DE BACKUPS. Modela la tabla BACKUPS.DBF de VSIAF. */
 @Service
 public class RespaldoPantallaService {
 
+    private static final ZoneId ZONA_BOLIVIA = ZoneId.of("America/La_Paz");
     private final RespaldoRepository repository;
 
     public RespaldoPantallaService(RespaldoRepository repository) {
@@ -22,33 +24,26 @@ public class RespaldoPantallaService {
 
     @Transactional
     public RespaldoDto respaldar(RespaldarRequest req) {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZONA_BOLIVIA);
+
         Respaldo r = new Respaldo();
         r.setDia(now.toLocalDate());
         r.setHora(now.format(DateTimeFormatter.ofPattern("HH:mm:ss")));
-        r.setArchivo(now.format(DateTimeFormatter.ofPattern("yyMMddHHmmss")));
+        r.setArchivo("VS" + now.format(DateTimeFormatter.ofPattern("HHmmss")));
 
         String desc = (req != null && req.descripcion() != null && !req.descripcion().isBlank())
-                ? req.descripcion()
-                : "Copia de seguridad VSIAF";
+                ? req.descripcion().trim()
+                : "Respaldo de base de datos VSIAF";
         r.setObserv(desc);
 
         String usuario = (req != null && req.usuario() != null && !req.usuario().isBlank())
-                ? req.usuario()
+                ? req.usuario().trim()
                 : "admin";
         r.setUsuar(usuario.length() > 8 ? usuario.substring(0, 8) : usuario);
 
         r.setFeult(now.toLocalDate());
-        Respaldo g = repository.save(r);
 
-        return new RespaldoDto(
-                g.getDia(),
-                g.getHora(),
-                g.getArchivo(),
-                g.getObserv(),
-                g.getUsuar(),
-                g.getFeult(),
-                g.getId()
-        );
+        Respaldo guardado = repository.save(r);
+        return RespaldoService.toDto(guardado);
     }
 }
