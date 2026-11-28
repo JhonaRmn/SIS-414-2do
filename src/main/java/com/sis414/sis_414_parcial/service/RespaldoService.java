@@ -55,22 +55,22 @@ public class RespaldoService {
 
     public RespaldoDto toDto(Respaldo e) {
         return new RespaldoDto(
-                e.getId(),
                 e.getDia(),
                 e.getHora(),
                 e.getArchivo(),
                 e.getObserv(),
                 e.getUsuar(),
-                e.getFeult()
+                e.getFeult(),
+                e.getId()
         );
     }
 
     private void apply(RespaldoDto dto, Respaldo e) {
-        e.setDia(dto.dia());
-        e.setHora(dto.hora());
+        e.setDia(dto.dia() != null ? dto.dia() : java.time.LocalDate.now());
+        e.setHora(dto.hora() != null && !dto.hora().isBlank() ? dto.hora() : "00:00:00");
         e.setArchivo(dto.archivo());
-        e.setObserv(dto.observ());
-        e.setUsuar(dto.usuar());
-        e.setFeult(dto.feult());
+        e.setObserv(dto.observ() != null && !dto.observ().isBlank() ? dto.observ() : "Copia de seguridad VSIAF");
+        e.setUsuar(dto.usuar() != null && !dto.usuar().isBlank() ? dto.usuar() : "admin");
+        e.setFeult(dto.feult() != null ? dto.feult() : e.getDia());
     }
 }

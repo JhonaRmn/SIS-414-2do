@@ -1,10 +1,12 @@
 package com.sis414.sis_414_parcial.entity;
 
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import jakarta.persistence.*;
 import java.time.LocalDate;
 
 @Entity
 @Table(name = "respaldo")
+@JsonPropertyOrder({ "dia", "hora", "archivo", "observ", "usuar", "feult", "id" })
 public class Respaldo {
 
     @Id
