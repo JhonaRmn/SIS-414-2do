@@ -44,6 +44,14 @@ public class RespaldoPantallaService {
         r.setFeult(now.toLocalDate());
 
         Respaldo guardado = repository.save(r);
-        return RespaldoService.toDto(guardado);
+        return new RespaldoDto(
+        guardado.getDia(),
+        guardado.getHora(),
+        guardado.getArchivo(),
+        guardado.getObserv(),
+        guardado.getUsuar(),
+        guardado.getFeult(),
+        guardado.getId()
+);
     }
 }
