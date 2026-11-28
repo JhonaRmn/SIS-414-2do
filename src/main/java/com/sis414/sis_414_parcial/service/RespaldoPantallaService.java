@@ -22,7 +22,7 @@ public class RespaldoPantallaService {
 
     @Transactional
     public RespaldoDto respaldar(RespaldarRequest req) {
-        LocalDate now = LocalDate.now();
+        LocalDateTime now = LocalDateTime.now();
         Respaldo r = new Respaldo();
         r.setDia(now.toLocalDate());
         r.setHora(now.format(DateTimeFormatter.ofPattern("HH:mm:ss")));
