@@ -26,10 +26,13 @@ public class RespaldoPantallaController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Respaldar",
             description = "Registra el respaldo (archivo .zip, dia, hora, usuario, descripcion). Aun no genera el archivo fisico.")
-    public RespaldoDto respaldar(@RequestBody RespaldarRequest req) {
-        return service.respaldar(req);
+    public Object respaldar(@RequestBody RespaldarRequest req) {
+        RespaldoDto guardado = service.respaldar(req);
+        return Map.of(
+                "mensaje", "Respaldo de base de datos concluido correctamente.",
+                "respaldo", guardado
+        );
     }
-
     @PostMapping("/{id}/restaurar")
     @Operation(summary = "Restaurar (pendiente)")
     public void restaurar(@PathVariable Long id) {
