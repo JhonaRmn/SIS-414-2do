@@ -1,4 +1,4 @@
-public package com.sis414.sis_414_parcial.controller;
+package com.sis414.sis_414_parcial.controller;
 
 import com.sis414.sis_414_parcial.entity.Respaldo;
 import com.sis414.sis_414_parcial.repository.RespaldoRepository;
@@ -176,6 +176,6 @@ public class RespaldoTransferenciaController {
         String padded = String.format("%-" + longitud + "s", texto);
         return padded.getBytes(StandardCharsets.ISO_8859_1);
     }
-} {
+} 
     
-}
+
