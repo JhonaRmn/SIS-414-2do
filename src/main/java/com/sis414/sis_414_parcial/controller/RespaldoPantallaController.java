@@ -50,7 +50,7 @@ public class RespaldoPantallaController {
 
     @DeleteMapping("/{id}/borrar")
     @Operation(summary = "Borrar respaldo", description = "Si confirmado=false cancela el borrado; si confirmado=true elimina el backup.")
-    public  Object > borrarRespaldo(
+    public  Object borrarRespaldo(
             @PathVariable Long id,
             @RequestParam(defaultValue = "true") boolean confirmado) {
         String mensaje = service.borrar(id, confirmado);
