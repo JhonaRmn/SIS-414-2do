@@ -26,7 +26,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 @RestController
-@RequestMapping("/api/respaldos")
+@RequestMapping("/api/respaldos/ops")
 @CrossOrigin(origins = "*")
 @Tag(name = "Respaldos - Operaciones vSIAF")
 public class RespaldoTransferenciaController {
