@@ -31,24 +31,5 @@ public class RespaldoController {
     public RespaldoDto findById(@PathVariable Long id) {
         return service.findById(id);
     }
-
-    @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Respaldo - Nuevo")
-    public RespaldoDto create(@RequestBody RespaldoDto dto) {
-        return service.create(dto);
-    }
-
-    @PutMapping("/{id}")
-    @Operation(summary = "Respaldo - Modificar")
-    public RespaldoDto update(@PathVariable Long id, @RequestBody RespaldoDto dto) {
-        return service.update(id, dto);
-    }
-
-    @DeleteMapping("/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Respaldo - Eliminar")
-    public void delete(@PathVariable Long id) {
-        service.delete(id);
-    }
+    
 }
