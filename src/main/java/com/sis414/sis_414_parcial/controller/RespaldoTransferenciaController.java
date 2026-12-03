@@ -60,12 +60,10 @@ public class RespaldoTransferenciaController {
 
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         try (ZipOutputStream zos = new ZipOutputStream(baos)) {
-            // 1. Archivo BACKUPS.DBF actualizado desde PostgreSQL
             zos.putNextEntry(new ZipEntry("BACKUPS.DBF"));
             zos.write(dbfBytes);
             zos.closeEntry();
 
-            // 2. Metadatos del respaldo seleccionado
             String info = "ARCHIVO=" + seleccionado.getArchivo() + ".ZIP\r\n"
                     + "DIA=" + seleccionado.getDia() + "\r\n"
                     + "HORA=" + seleccionado.getHora() + "\r\n"
@@ -99,7 +97,7 @@ public class RespaldoTransferenciaController {
         }
 
         String codigoArchivo = base.length() > 8 ? base.substring(0, 8) : base;
-        String hoy = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        LocalDate hoy = LocalDate.now();
         String ahora = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"));
 
         Respaldo nuevo = new Respaldo();
@@ -118,14 +116,14 @@ public class RespaldoTransferenciaController {
         );
     }
 
-    // Genera un archivo binario dBASE III (BACKUPS.DBF) compatible con DBF Viewer
     private byte[] generarDbfBytes(List<Respaldo> registros) throws IOException {
         int numCampos = 6;
         int headerLen = 32 + (numCampos * 32) + 1;
-        int recordLen = 1 + 10 + 8 + 8 + 50 + 8 + 10; // 95 bytes por fila
+        int recordLen = 1 + 10 + 8 + 8 + 50 + 8 + 10;
 
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         LocalDate hoy = LocalDate.now();
+        DateTimeFormatter fmtFecha = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
         ByteBuffer header = ByteBuffer.allocate(32).order(ByteOrder.LITTLE_ENDIAN);
         header.put((byte) 0x03);
@@ -146,13 +144,16 @@ public class RespaldoTransferenciaController {
         out.write(0x0D);
 
         for (Respaldo r : registros) {
+            String diaStr = (r.getDia() != null) ? r.getDia().format(fmtFecha) : "";
+            String feultStr = (r.getFeult() != null) ? r.getFeult().format(fmtFecha) : "";
+
             out.write(0x20);
-            out.write(padDbf(r.getDia(), 10));
+            out.write(padDbf(diaStr, 10));
             out.write(padDbf(r.getHora(), 8));
             out.write(padDbf(r.getArchivo(), 8));
             out.write(padDbf(r.getObserv(), 50));
             out.write(padDbf(r.getUsuar(), 8));
-            out.write(padDbf(r.getFeult(), 10));
+            out.write(padDbf(feultStr, 10));
         }
 
         out.write(0x1A);
@@ -176,6 +177,4 @@ public class RespaldoTransferenciaController {
         String padded = String.format("%-" + longitud + "s", texto);
         return padded.getBytes(StandardCharsets.ISO_8859_1);
     }
-} 
-    
-
+}
