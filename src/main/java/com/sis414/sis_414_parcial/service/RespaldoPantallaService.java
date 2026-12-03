@@ -50,7 +50,9 @@ public class RespaldoPantallaService {
                 : "Respaldo de base de datos VSIAF";
         r.setObserv(desc);
 
-        String usuario = (req.usuario() != null && !req.usuario().isBlank())
+        String usuario = (req.usuario() != null
+                && !req.usuario().isBlank()
+                && !"string".equalsIgnoreCase(req.usuario().trim()))
                 ? req.usuario().trim()
                 : "admin";
         r.setUsuar(usuario.length() > 8 ? usuario.substring(0, 8) : usuario);
