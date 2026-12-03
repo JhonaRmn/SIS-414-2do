@@ -4,8 +4,10 @@ import com.sis414.sis_414_parcial.dto.RespaldarRequest;
 import com.sis414.sis_414_parcial.dto.RespaldoDto;
 import com.sis414.sis_414_parcial.entity.Respaldo;
 import com.sis414.sis_414_parcial.repository.RespaldoRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -24,19 +26,31 @@ public class RespaldoPantallaService {
 
     @Transactional
     public RespaldoDto respaldar(RespaldarRequest req) {
+        if (req == null || req.archivo() == null || !req.archivo().trim().toUpperCase().startsWith("VS")) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "El formato de nombre de archivo debe empezar con VS"
+            );
+        }
+
+        String archivoLimpio = req.archivo().trim().toUpperCase();
+        if (archivoLimpio.length() > 8) {
+            archivoLimpio = archivoLimpio.substring(0, 8);
+        }
+
         LocalDateTime now = LocalDateTime.now(ZONA_BOLIVIA);
 
         Respaldo r = new Respaldo();
         r.setDia(now.toLocalDate());
         r.setHora(now.format(DateTimeFormatter.ofPattern("HH:mm:ss")));
-        r.setArchivo("VS" + now.format(DateTimeFormatter.ofPattern("HHmmss")));
+        r.setArchivo(archivoLimpio);
 
-        String desc = (req != null && req.descripcion() != null && !req.descripcion().isBlank())
+        String desc = (req.descripcion() != null && !req.descripcion().isBlank())
                 ? req.descripcion().trim()
                 : "Respaldo de base de datos VSIAF";
         r.setObserv(desc);
 
-        String usuario = (req != null && req.usuario() != null && !req.usuario().isBlank())
+        String usuario = (req.usuario() != null && !req.usuario().isBlank())
                 ? req.usuario().trim()
                 : "admin";
         r.setUsuar(usuario.length() > 8 ? usuario.substring(0, 8) : usuario);
@@ -45,13 +59,30 @@ public class RespaldoPantallaService {
 
         Respaldo guardado = repository.save(r);
         return new RespaldoDto(
-        guardado.getDia(),
-        guardado.getHora(),
-        guardado.getArchivo(),
-        guardado.getObserv(),
-        guardado.getUsuar(),
-        guardado.getFeult(),
-        guardado.getId()
-);
+                guardado.getDia(),
+                guardado.getHora(),
+                guardado.getArchivo(),
+                guardado.getObserv(),
+                guardado.getUsuar(),
+                guardado.getFeult(),
+                guardado.getId()
+        );
+    }
+
+        @Transactional
+    public String borrar(Long id, boolean confirmado) {
+        if (!confirmado) {
+            return "Proceso de borrado de copia cancelada";
+        }
+
+        Respaldo respaldo = repository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "El respaldo seleccionado no existe"
+                ));
+
+        repository.delete(respaldo);
+        return "Eliminación del backup concluida correctamente.";
+        
     }
 }

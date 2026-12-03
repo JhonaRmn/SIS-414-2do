@@ -8,6 +8,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.ResponseEntity;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/respaldos")
@@ -44,5 +46,14 @@ public class RespaldoPantallaController {
     @Operation(summary = "Copiar de ... (pendiente)")
     public void copiarDe() {
         throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED, "Copiar de: aun no implementado");
+    }
+
+    @DeleteMapping("/{id}/borrar")
+    @Operation(summary = "Borrar respaldo", description = "Si confirmado=false cancela el borrado; si confirmado=true elimina el backup.")
+    public  Object > borrarRespaldo(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "true") boolean confirmado) {
+        String mensaje = service.borrar(id, confirmado);
+        return Map.of("mensaje", mensaje);
     }
 }
