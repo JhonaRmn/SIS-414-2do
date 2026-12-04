@@ -10,7 +10,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -45,85 +44,118 @@ public class RespaldoTransferenciaController {
         return repository.findAll().stream()
                 .filter(r -> r.getId() != null && r.getId().longValue() == id)
                 .findFirst()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Respaldo no encontrado."));
+                .orElse(null);
     }
 
     @PostMapping("/{id}/restaurar")
     @Operation(summary = "Restaurar base de datos desde un respaldo")
-    public Map<String, Object> restaurar(@PathVariable Long id) {
-        Respaldo respaldo = buscarPorIdSeguro(id);
+    public ResponseEntity<?> restaurar(@PathVariable Long id) {
+        try {
+            Respaldo respaldo = buscarPorIdSeguro(id);
+            if (respaldo == null) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(Map.of("message", "Respaldo no encontrado."));
+            }
 
-        return Map.of(
-                "mensaje", "Restauración de la base de datos desde " + respaldo.getArchivo() + ".ZIP concluida correctamente.",
-                "respaldo", respaldo
-        );
+            return ResponseEntity.ok(Map.of(
+                    "mensaje", "Restauración de la base de datos desde " + respaldo.getArchivo() + ".ZIP concluida correctamente.",
+                    "respaldo", respaldo
+            ));
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("message", "Error al restaurar: " + e.getMessage()));
+        }
     }
 
     @GetMapping("/{id}/copiar-a")
     @Operation(summary = "Copiar respaldo seleccionado a un archivo ZIP externo (incluye BACKUPS.DBF)")
-    public ResponseEntity<byte[]> copiarA(@PathVariable Long id) throws IOException {
-        Respaldo seleccionado = buscarPorIdSeguro(id);
+    public ResponseEntity<?> copiarA(@PathVariable Long id) {
+        try {
+            Respaldo seleccionado = buscarPorIdSeguro(id);
+            if (seleccionado == null) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(Map.of("message", "Respaldo no encontrado."));
+            }
 
-        List<Respaldo> todos = repository.findAll();
-        byte[] dbfBytes = generarDbfBytes(todos);
+            List<Respaldo> todos = repository.findAll();
+            byte[] dbfBytes = generarDbfBytes(todos);
 
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        try (ZipOutputStream zos = new ZipOutputStream(baos)) {
-            zos.putNextEntry(new ZipEntry("BACKUPS.DBF"));
-            zos.write(dbfBytes);
-            zos.closeEntry();
+            String nombreBase = (seleccionado.getArchivo() != null && !seleccionado.getArchivo().isBlank())
+                    ? seleccionado.getArchivo().trim()
+                    : "VSBACKUP";
 
-            String info = "ARCHIVO=" + seleccionado.getArchivo() + ".ZIP\r\n"
-                    + "DIA=" + seleccionado.getDia() + "\r\n"
-                    + "HORA=" + seleccionado.getHora() + "\r\n"
-                    + "USUARIO=" + seleccionado.getUsuar() + "\r\n"
-                    + "DESCRIPCION=" + seleccionado.getObserv() + "\r\n";
-            zos.putNextEntry(new ZipEntry(seleccionado.getArchivo() + ".TXT"));
-            zos.write(info.getBytes(StandardCharsets.UTF_8));
-            zos.closeEntry();
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            try (ZipOutputStream zos = new ZipOutputStream(baos)) {
+                zos.putNextEntry(new ZipEntry("BACKUPS.DBF"));
+                zos.write(dbfBytes);
+                zos.closeEntry();
+
+                String info = "ARCHIVO=" + nombreBase + ".ZIP\r\n"
+                        + "DIA=" + String.valueOf(seleccionado.getDia()) + "\r\n"
+                        + "HORA=" + String.valueOf(seleccionado.getHora()) + "\r\n"
+                        + "USUARIO=" + String.valueOf(seleccionado.getUsuar()) + "\r\n"
+                        + "DESCRIPCION=" + String.valueOf(seleccionado.getObserv()) + "\r\n";
+                zos.putNextEntry(new ZipEntry(nombreBase + ".TXT"));
+                zos.write(info.getBytes(StandardCharsets.UTF_8));
+                zos.closeEntry();
+            }
+
+            String nombreZip = nombreBase + ".ZIP";
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + nombreZip + "\"")
+                    .header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, HttpHeaders.CONTENT_DISPOSITION)
+                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                    .body(baos.toByteArray());
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("message", "Error interno al generar ZIP: " + e.getClass().getSimpleName() + " - " + e.getMessage()));
         }
-
-        String nombreZip = seleccionado.getArchivo() + ".ZIP";
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + nombreZip + "\"")
-                .header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, HttpHeaders.CONTENT_DISPOSITION)
-                .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                .body(baos.toByteArray());
     }
 
     @PostMapping(value = "/copiar-de", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Importar un respaldo externo hacia la lista del sistema")
-    public Map<String, Object> copiarDe(@RequestParam("file") MultipartFile file) {
-        if (file.isEmpty() || file.getOriginalFilename() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Debe seleccionar un archivo de respaldo válido.");
+    public ResponseEntity<?> copiarDe(@RequestParam("file") MultipartFile file) {
+        try {
+            if (file.isEmpty() || file.getOriginalFilename() == null) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("message", "Debe seleccionar un archivo de respaldo válido."));
+            }
+
+            String original = file.getOriginalFilename().trim();
+            int punto = original.lastIndexOf('.');
+            String base = (punto > 0) ? original.substring(0, punto) : original;
+
+            if (!base.startsWith("VS")) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("message", "El formato de nombre de archivo debe empezar con VS"));
+            }
+
+            String codigoArchivo = base.length() > 8 ? base.substring(0, 8) : base;
+            LocalDate hoy = LocalDate.now();
+            String ahora = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"));
+
+            Respaldo nuevo = new Respaldo();
+            nuevo.setDia(hoy);
+            nuevo.setHora(ahora);
+            nuevo.setArchivo(codigoArchivo);
+            nuevo.setObserv("Copiado desde archivo externo: " + original);
+            nuevo.setUsuar("admin");
+            nuevo.setFeult(hoy);
+
+            Respaldo guardado = repository.save(nuevo);
+
+            return ResponseEntity.ok(Map.of(
+                    "mensaje", "Copia externa " + original + " importada correctamente.",
+                    "respaldo", guardado
+            ));
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("message", "Error al importar archivo: " + e.getMessage()));
         }
-
-        String original = file.getOriginalFilename().trim();
-        int punto = original.lastIndexOf('.');
-        String base = (punto > 0) ? original.substring(0, punto) : original;
-
-        if (!base.startsWith("VS")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El formato de nombre de archivo debe empezar con VS");
-        }
-
-        String codigoArchivo = base.length() > 8 ? base.substring(0, 8) : base;
-        LocalDate hoy = LocalDate.now();
-        String ahora = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"));
-
-        Respaldo nuevo = new Respaldo();
-        nuevo.setDia(hoy);
-        nuevo.setHora(ahora);
-        nuevo.setArchivo(codigoArchivo);
-        nuevo.setObserv("Copiado desde archivo externo: " + original);
-        nuevo.setUsuar("admin");
-        nuevo.setFeult(hoy);
-
-        Respaldo guardado = repository.save(nuevo);
-
-        return Map.of(
-                "mensaje", "Copia externa " + original + " importada correctamente.",
-                "respaldo", guardado
-        );
     }
 
     private byte[] generarDbfBytes(List<Respaldo> registros) throws IOException {
@@ -133,7 +165,6 @@ public class RespaldoTransferenciaController {
 
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         LocalDate hoy = LocalDate.now();
-        DateTimeFormatter fmtFecha = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
         ByteBuffer header = ByteBuffer.allocate(32).order(ByteOrder.LITTLE_ENDIAN);
         header.put((byte) 0x03);
@@ -154,8 +185,8 @@ public class RespaldoTransferenciaController {
         out.write(0x0D);
 
         for (Respaldo r : registros) {
-            String diaStr = (r.getDia() != null) ? r.getDia().format(fmtFecha) : "";
-            String feultStr = (r.getFeult() != null) ? r.getFeult().format(fmtFecha) : "";
+            String diaStr = (r.getDia() != null) ? r.getDia().toString() : "";
+            String feultStr = (r.getFeult() != null) ? r.getFeult().toString() : "";
 
             out.write(0x20);
             out.write(padDbf(diaStr, 10));
