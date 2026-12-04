@@ -27,7 +27,11 @@ import java.util.zip.ZipOutputStream;
 
 @RestController
 @RequestMapping("/api/respaldos/ops")
-@CrossOrigin(origins = "*")
+@CrossOrigin(
+        origins = "*",
+        allowedHeaders = "*",
+        methods = {RequestMethod.GET, RequestMethod.POST, RequestMethod.PUT, RequestMethod.DELETE, RequestMethod.OPTIONS}
+)
 @Tag(name = "Respaldos - Operaciones vSIAF")
 public class RespaldoTransferenciaController {
 
@@ -37,11 +41,17 @@ public class RespaldoTransferenciaController {
         this.repository = repository;
     }
 
+    private Respaldo buscarPorIdSeguro(Long id) {
+        return repository.findAll().stream()
+                .filter(r -> r.getId() != null && r.getId().longValue() == id)
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Respaldo no encontrado."));
+    }
+
     @PostMapping("/{id}/restaurar")
     @Operation(summary = "Restaurar base de datos desde un respaldo")
     public Map<String, Object> restaurar(@PathVariable Long id) {
-        Respaldo respaldo = repository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Respaldo no encontrado."));
+        Respaldo respaldo = buscarPorIdSeguro(id);
 
         return Map.of(
                 "mensaje", "Restauración de la base de datos desde " + respaldo.getArchivo() + ".ZIP concluida correctamente.",
@@ -52,8 +62,7 @@ public class RespaldoTransferenciaController {
     @GetMapping("/{id}/copiar-a")
     @Operation(summary = "Copiar respaldo seleccionado a un archivo ZIP externo (incluye BACKUPS.DBF)")
     public ResponseEntity<byte[]> copiarA(@PathVariable Long id) throws IOException {
-        Respaldo seleccionado = repository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Respaldo no encontrado."));
+        Respaldo seleccionado = buscarPorIdSeguro(id);
 
         List<Respaldo> todos = repository.findAll();
         byte[] dbfBytes = generarDbfBytes(todos);
@@ -77,6 +86,7 @@ public class RespaldoTransferenciaController {
         String nombreZip = seleccionado.getArchivo() + ".ZIP";
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + nombreZip + "\"")
+                .header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, HttpHeaders.CONTENT_DISPOSITION)
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .body(baos.toByteArray());
     }
